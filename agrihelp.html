@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriSmart AI - Hackathon Prototype</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        agri: { 50: '#f0fdf4', 100: '#dcfce7', 500: '#22c55e', 600: '#16a34a', 700: '#15803d', 900: '#14532d' }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Smooth transitions for tab switching */
+        .tab-content {
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease-in-out;
+        }
+        .tab-content.active {
+            display: block;
+            opacity: 1;
+        }
+        
+        /* Custom Language Select Styling */
+        .lang-select-wrapper {
+            position: relative;
+            display: inline-block;
+        }
+        .lang-select-wrapper::after {
+            content: '\f107';
+            font-family: 'Font Awesome 5 Free';
+            font-weight: 900;
+            position: absolute;
+            right: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            pointer-events: none;
+            color: #dcfce7;
+        }
+
+        /* Custom scrollbar for chat */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #c1c1c1; 
+            border-radius: 4px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #a8a8a8; 
+        }
+
+        /* --- DYNAMIC 3D & ANIMATION STYLES --- */
+        
+        /* Flowing Gradient Background */
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        .animate-gradient {
+            background-size: 200% 200%;
+            animation: gradientBG 6s ease infinite;
+        }
+
+        /* Floating Animation for Icons */
+        @keyframes float {
+            0% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+            100% { transform: translateY(0px); }
+        }
+        .animate-float { 
+            animation: float 3.5s ease-in-out infinite; 
+        }
+        
+        /* 3D Card Base Styles (JS handles the rotation) */
+        .perspective-container {
+            perspective: 1000px;
+        }
+        .card-3d {
+            transform-style: preserve-3d;
+            transition: transform 0.4s cubic-bezier(0.25, 0.8, 0.25, 1), box-shadow 0.4s ease;
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+        }
+        .card-content-3d {
+            transform: translateZ(25px); /* Makes content pop out when tilted */
+            -webkit-backface-visibility: hidden;
+            backface-visibility: hidden;
+        }
+        /* Enhance shadow on hover for depth */
+        .card-3d:hover {
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+        }
+    </style>
+</head>
+<body class="bg-gray-100 text-gray-800 font-sans antialiased overflow-x-hidden">
+
+    <!-- Header & Navigation -->
+    <nav class="bg-agri-700 text-white shadow-lg sticky top-0 z-40 border-b border-agri-600">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row justify-between items-center py-4 gap-4 sm:gap-0">
+                <div class="text-2xl font-bold flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-start">
+                    <div class="flex items-center drop-shadow-md">
+                        <i class="fas fa-leaf mr-2 text-agri-100 animate-float" style="animation-duration: 4s;"></i>
+                        AgriSmart AI
+                    </div>
+                    <!-- Redesigned Language Switcher -->
+                    <div class="lang-select-wrapper transform hover:scale-105 transition-transform duration-200">
+                        <select id="language-selector" onchange="changeLanguage(this.value)" class="bg-agri-900 hover:bg-agri-800 text-white border border-agri-500 rounded-full py-2 pl-4 pr-10 text-sm focus:outline-none focus:ring-2 focus:ring-agri-400 cursor-pointer transition shadow-inner appearance-none font-bold tracking-wide">
+                            <option value="en">🌐 English</option>
+                            <option value="hi">🌐 हिन्दी</option>
+                            <option value="mr">🌐 मराठी</option>
+                            <option value="ta">🌐 தமிழ்</option>
+                            <option value="te">🌐 తెలుగు</option>
+                        </select>
+                    </div>
+                </div>
+                <!-- Tabs mapped from sketch -->
+                <div class="flex space-x-2 bg-agri-900/50 p-1 rounded-lg w-full sm:w-auto overflow-x-auto shadow-inner">
+                    <button onclick="switchTab('ai-dashboard')" id="btn-ai-dashboard" class="flex-1 sm:flex-none px-5 py-2 bg-agri-600 rounded-md font-semibold transition shadow-sm text-sm sm:text-base flex items-center justify-center whitespace-nowrap transform hover:-translate-y-0.5">
+                        <i class="fas fa-robot mr-2"></i> <span data-i18n="aiTab">AI for Farmers</span>
+                    </button>
+                    <button onclick="switchTab('marketplace')" id="btn-marketplace" class="flex-1 sm:flex-none px-5 py-2 hover:bg-agri-600 rounded-md font-semibold transition text-sm sm:text-base flex items-center justify-center whitespace-nowrap transform hover:-translate-y-0.5">
+                        <i class="fas fa-store mr-2"></i> <span data-i18n="marketTab">Marketplace</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="max-w-6xl mx-auto px-4 py-8">
+
+        <!-- ============================== -->
+        <!-- TAB 1: AI FOR FARMERS          -->
+        <!-- ============================== -->
+        <div id="ai-dashboard" class="tab-content active space-y-6">
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <!-- Weather API & Crop Protection -->
+                <div class="perspective-container">
+                    <div class="card-3d bg-white p-6 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden h-full flex flex-col justify-between">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-blue-100 to-transparent rounded-bl-full -z-10 opacity-50"></div>
+                        
+                        <div class="card-content-3d">
+                            <div class="flex justify-between items-start mb-4">
+                                <h2 class="text-xl font-bold flex items-center text-gray-800">
+                                    <i class="fas fa-cloud-sun-rain w-8 text-blue-500 animate-float text-2xl drop-shadow-sm"></i> 
+                                    <span data-i18n="weatherTitle">Weather & Protection</span>
+                                </h2>
+                                <div class="flex items-center text-sm bg-gray-50 px-2 py-1.5 rounded-lg border border-gray-200 focus-within:border-blue-300 focus-within:ring-2 focus-within:ring-blue-100 transition shadow-inner">
+                                    <!-- Auto Detect Button -->
+                                    <button onclick="autoDetectLocation()" class="text-blue-500 hover:text-blue-700 mr-1 transition-colors" title="Auto-detect Location">
+                                        <i class="fas fa-crosshairs"></i>
+                                    </button>
+                                    
+                                    <!-- Improved Text Input -->
+                                    <input type="text" id="weather-location" value="Pune, MH" onchange="simulateWeatherUpdate()" onkeypress="if(event.key === 'Enter') { this.blur(); simulateWeatherUpdate(); }" class="bg-transparent border-none focus:ring-0 text-gray-700 font-semibold w-24 sm:w-28 outline-none placeholder-gray-400 text-center" placeholder="City...">
+                                    
+                                    <!-- Edit focus button -->
+                                    <button onclick="document.getElementById('weather-location').focus()" class="text-gray-400 hover:text-gray-600 ml-1 transition-colors">
+                                        <i class="fas fa-edit text-xs"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Main Weather Condition Display -->
+                            <div id="weather-main-display" class="flex items-center justify-between mb-5 bg-gradient-to-r from-blue-50/50 to-transparent p-4 rounded-xl border border-blue-50 transition-opacity duration-300">
+                                <div class="flex items-center gap-4">
+                                    <div id="weather-icon-container" class="text-5xl text-yellow-500 animate-float">
+                                        <i class="fas fa-sun"></i>
+                                    </div>
+                                    <div>
+                                        <div class="text-4xl font-black text-gray-800 tracking-tighter flex items-start">
+                                            <span id="weather-temp-val">32</span><span class="text-xl mt-1 text-gray-500 font-bold">°C</span>
+                                        </div>
+                                        <div id="weather-condition-val" class="text-gray-600 font-semibold tracking-wide" data-i18n="weatherSunny">Sunny</div>
+                                    </div>
+                                </div>
+                                <div class="text-right hidden sm:block">
+                                    <div class="text-sm font-bold text-blue-800" data-i18n="todayLabel">Today</div>
+                                    <div class="text-xs text-gray-500 font-medium" id="current-date-display">Live Data</div>
+                                </div>
+                            </div>
+                            
+                            <div id="weather-stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-sm mb-5 min-h-[72px]">
+                                <div class="bg-blue-50/50 p-3 rounded-xl border border-blue-100 text-center transform transition hover:scale-105">
+                                    <i class="fas fa-tint text-blue-400 mb-1 text-lg"></i>
+                                    <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="moisture">Moisture</div>
+                                    <div class="font-bold text-gray-800">65%</div>
+                                </div>
+                                <div class="bg-orange-50/50 p-3 rounded-xl border border-orange-100 text-center transform transition hover:scale-105">
+                                    <i class="fas fa-sun text-orange-400 mb-1 text-lg"></i>
+                                    <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="uvRays">UV Rays</div>
+                                    <div class="font-bold text-gray-800" data-i18n="high">High</div>
+                                </div>
+                                <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 text-center transform transition hover:scale-105">
+                                    <i class="fas fa-wind text-gray-400 mb-1 text-lg"></i>
+                                    <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="wind">Wind</div>
+                                    <div class="font-bold text-gray-800">12 km/h</div>
+                                </div>
+                                <div class="bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 text-center transform transition hover:scale-105">
+                                    <i class="fas fa-cloud-showers-heavy text-indigo-400 mb-1 text-lg"></i>
+                                    <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="precip">Precip.</div>
+                                    <div class="font-bold text-gray-800">80%</div>
+                                </div>
+                            </div>
+
+                            <div class="bg-gradient-to-r from-blue-50 to-indigo-50 border-l-4 border-blue-500 p-4 rounded-r-lg text-blue-900 shadow-sm relative overflow-hidden">
+                                <div class="absolute -right-4 -bottom-4 opacity-10"><i class="fas fa-shield-alt text-6xl text-blue-500"></i></div>
+                                <p class="font-bold text-sm flex items-center relative z-10"><i class="fas fa-shield-alt mr-2 text-blue-600"></i> <span data-i18n="weatherRecTitle">Recommended Steps</span></p>
+                                <p class="text-sm mt-2 leading-relaxed relative z-10"><span id="weather-rec-text" data-i18n="weatherRecSunny">Clear skies today. <strong>Ensure optimal irrigation</strong> to maintain soil moisture.</span></p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Next Crop Analyzer (Interactive Form + Chat) -->
+                <div class="perspective-container">
+                    <div class="card-3d bg-white p-6 rounded-2xl shadow-sm border border-gray-100 relative overflow-y-auto custom-scroll overflow-x-hidden flex flex-col h-[550px] sm:h-[520px]">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-agri-100 to-transparent rounded-bl-full -z-10 opacity-50"></div>
+                        
+                        <div class="card-content-3d flex flex-col h-full">
+                            <h2 class="text-xl font-bold mb-2 flex items-center text-gray-800 shrink-0">
+                                <i class="fas fa-seedling w-8 text-agri-500 animate-float text-2xl drop-shadow-sm" style="animation-delay: 0.5s;"></i> 
+                                <span data-i18n="cropAnalysisTitle">Next Crop Analysis</span>
+                            </h2>
+                            
+                            <!-- Form State -->
+                            <div id="crop-input-section" class="flex flex-col animate-fade-in mt-2 flex-grow">
+                                <p class="text-sm text-gray-600 mb-5 leading-relaxed shrink-0" data-i18n="cropAnalysisDesc">Enter your farm details for a tailored recommendation, or ask the AI directly.</p>
+                                
+                                <div class="space-y-4 mb-5 shrink-0">
+                                    <div>
+                                        <label class="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wide" data-i18n="soilType">Soil Type</label>
+                                        <select id="farm-soil" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-agri-500 focus:border-agri-500 outline-none transition bg-gray-50 shadow-inner">
+                                            <option value="Loam" data-i18n="soilLoam">Loam</option>
+                                            <option value="Clay" data-i18n="soilClay">Clay</option>
+                                            <option value="Sandy" data-i18n="soilSandy">Sandy</option>
+                                            <option value="Black Cotton" data-i18n="soilBlack">Black Cotton</option>
+                                        </select>
+                                    </div>
+                                    <div class="grid grid-cols-2 gap-4">
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wide" data-i18n="prevCrop">Previous Crop</label>
+                                            <input type="text" id="farm-prev-crop" placeholder="e.g. Wheat" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-agri-500 focus:border-agri-500 outline-none transition bg-gray-50 shadow-inner">
+                                        </div>
+                                        <div>
+                                            <label class="block text-xs font-bold text-gray-700 mb-1.5 uppercase tracking-wide" data-i18n="farmSize">Farm Size (Acres)</label>
+                                            <input type="number" id="farm-size" placeholder="e.g. 5" class="w-full p-2.5 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-agri-500 focus:border-agri-500 outline-none transition bg-gray-50 shadow-inner">
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Dynamic gradient button -->
+                                <button onclick="generateCropAdvice()" id="btn-analyze" class="w-full shrink-0 bg-gradient-to-r from-agri-500 to-agri-700 animate-gradient hover:shadow-lg text-white font-bold py-3 px-4 rounded-xl transition-all transform hover:-translate-y-1 flex justify-center items-center shadow-md border border-agri-600">
+                                    <i class="fas fa-brain mr-2 drop-shadow-md"></i> <span data-i18n="runAnalysisBtn">Run Deep Analysis</span>
+                                </button>
+
+                                <div class="relative flex items-center py-4 shrink-0 mt-2">
+                                    <div class="flex-grow border-t border-gray-200"></div>
+                                    <span class="flex-shrink-0 mx-4 text-gray-400 text-xs font-bold uppercase tracking-wider" data-i18n="orAskDirectly">Or ask AI directly</span>
+                                    <div class="flex-grow border-t border-gray-200"></div>
+                                </div>
+
+                                <div class="relative pb-1 shrink-0 mt-auto">
+                                    <input type="text" id="direct-ask-input" placeholder="Type your farming question here..." class="w-full pl-4 pr-12 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-agri-500 focus:border-agri-500 bg-white shadow-inner transition text-sm" onkeypress="if(event.key === 'Enter') submitDirectQuestion()">
+                                    <button onclick="submitDirectQuestion()" class="absolute right-2 top-2 bg-agri-100 text-agri-600 hover:bg-agri-500 hover:text-white w-8 h-8 rounded-lg flex items-center justify-center transition-colors shadow-sm"><i class="fas fa-paper-plane"></i></button>
+                                </div>
+                            </div>
+                            
+                            <!-- Chat/Result State (Hidden initially) -->
+                            <div id="crop-advice-result" class="hidden flex-col animate-fade-in mt-2 flex-grow">
+                                <button onclick="resetAnalysis()" class="text-xs text-agri-600 hover:text-agri-800 font-bold mb-3 flex items-center w-max px-2 py-1 bg-agri-50 rounded-md transition transform hover:-translate-x-1 shrink-0 border border-agri-100">
+                                    <i class="fas fa-arrow-left mr-1.5"></i> <span data-i18n="backToForm">Back to Details</span>
+                                </button>
+                                
+                                <div id="ai-chat-history" class="space-y-3 pb-3 pr-2 flex flex-col flex-grow bg-gray-50/50 rounded-xl p-2 border border-gray-100 shadow-inner"></div>
+
+                                <div class="relative mt-3 shrink-0">
+                                    <input type="text" id="custom-question" placeholder="Ask a follow-up question..." class="w-full pl-4 pr-12 py-3 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-agri-500 focus:border-agri-500 bg-white shadow-inner transition text-sm" onkeypress="if(event.key === 'Enter') submitCustomQuestion()">
+                                    <button onclick="submitCustomQuestion()" class="absolute right-2 top-2 bg-agri-100 text-agri-600 hover:bg-agri-500 hover:text-white w-8 h-8 rounded-lg flex items-center justify-center transition-colors shadow-sm"><i class="fas fa-paper-plane"></i></button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Harvesting Cost Calculator -->
+                <div class="perspective-container">
+                    <div class="card-3d bg-white p-6 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden h-full flex flex-col justify-between">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-orange-100 to-transparent rounded-bl-full -z-10 opacity-50"></div>
+                        
+                        <div class="card-content-3d">
+                            <h2 class="text-xl font-bold mb-5 flex items-center text-gray-800">
+                                <i class="fas fa-tractor w-8 text-orange-500 animate-float text-2xl drop-shadow-sm" style="animation-delay: 1s;"></i> 
+                                <span data-i18n="harvestTitle">Harvesting & Storage Planner</span>
+                            </h2>
+                            
+                            <div class="flex justify-between items-stretch mb-5 gap-4">
+                                <!-- Machine Harvester Option -->
+                                <div id="card-machine" onclick="explainHarvestingOption('machine')" class="cursor-pointer text-center p-4 bg-white border-2 border-orange-200 rounded-xl w-1/2 shadow-sm flex flex-col justify-between transform transition hover:-translate-y-1 hover:shadow-md">
+                                    <div>
+                                        <i class="fas fa-cogs text-orange-400 text-3xl mb-2 drop-shadow-sm"></i>
+                                        <h3 class="font-bold text-gray-800 text-sm mt-1" data-i18n="machineHarvest">Machine Harvester</h3>
+                                    </div>
+                                    <p class="text-xl font-black text-orange-600 mt-3 drop-shadow-sm">₹4,500 <span class="text-xs font-normal text-gray-500">/acre</span></p>
+                                </div>
+                                
+                                <div class="flex items-center justify-center text-gray-300 font-bold text-sm">VS</div>
+                                
+                                <!-- Manual Labor Option -->
+                                <div id="card-manual" onclick="explainHarvestingOption('manual')" class="cursor-pointer text-center p-4 bg-gray-50 border-2 border-gray-200 rounded-xl w-1/2 flex flex-col justify-between transform transition hover:-translate-y-1 hover:shadow-md">
+                                    <div>
+                                        <i class="fas fa-users text-gray-400 text-3xl mb-2 drop-shadow-sm"></i>
+                                        <h3 class="font-bold text-gray-800 text-sm mt-1" data-i18n="manualLabor">Manual Labor</h3>
+                                    </div>
+                                    <p class="text-xl font-black text-gray-600 mt-3 drop-shadow-sm">₹6,200 <span class="text-xs font-normal text-gray-500">/acre</span></p>
+                                </div>
+                            </div>
+                            
+                            <div id="harvest-rec-box" class="bg-gradient-to-r from-orange-50 to-yellow-50 border border-orange-100 p-4 rounded-xl text-sm text-orange-900 leading-relaxed shadow-sm relative overflow-hidden transition-all duration-300">
+                                <div class="absolute -right-2 -top-2 opacity-10"><i class="fas fa-lightbulb text-6xl text-orange-500"></i></div>
+                                <strong><i class="fas fa-lightbulb text-orange-500 mr-1"></i> <span data-i18n="harvestRecTitle">Recommendation:</span></strong> 
+                                <span id="harvest-rec-content" class="relative z-10 block mt-1" data-i18n="harvestRecDesc">Tap an option above to see detailed AI recommendations and storage tips.</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- News API Feed -->
+                <div class="perspective-container">
+                    <div class="card-3d bg-white p-6 rounded-2xl shadow-sm border border-gray-100 relative overflow-hidden h-[550px] sm:h-[520px] flex flex-col">
+                        <div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-purple-100 to-transparent rounded-bl-full -z-10 opacity-50"></div>
+                        
+                        <div class="card-content-3d flex flex-col h-full">
+                            <h2 class="text-xl font-bold mb-4 flex items-center text-gray-800 shrink-0">
+                                <i class="fas fa-newspaper w-8 text-purple-500 animate-float text-2xl drop-shadow-sm" style="animation-delay: 1.5s;"></i> 
+                                <span data-i18n="newsTitle">Real-Time Alerts</span>
+                            </h2>
+                            
+                            <div class="flex-1 overflow-y-auto custom-scroll pr-2 -mr-2">
+                                <ul class="space-y-4 text-sm pb-2">
+                                    <!-- News Item 1 -->
+                                    <li class="p-3.5 bg-gray-50/70 hover:bg-white rounded-xl transition border border-gray-100 shadow-sm hover:shadow-md flex flex-col gap-2">
+                                        <div class="flex items-start gap-3">
+                                            <span class="bg-gradient-to-br from-green-100 to-green-200 text-green-700 p-2 rounded-lg flex-shrink-0 shadow-sm"><i class="fas fa-hand-holding-usd w-4 text-center"></i></span> 
+                                            <div>
+                                                <span class="font-bold text-gray-800 block mb-0.5" data-i18n="news1Title">Government Subsidies</span>
+                                                <span class="text-gray-600 leading-relaxed" data-i18n="news1Desc">New 20% rebate announced for high-yield wheat seeds in your region.</span>
+                                            </div>
+                                        </div>
+                                        <div class="mt-1 bg-green-50 text-green-800 p-2 rounded-lg border border-green-100 text-xs flex items-start gap-2">
+                                            <i class="fas fa-magic mt-0.5 text-green-600"></i>
+                                            <span data-i18n="news1Rec">AI Rec: Apply via state portal before month-end to secure rebate.</span>
+                                        </div>
+                                    </li>
+
+                                    <!-- News Item 2 -->
+                                    <li class="p-3.5 bg-gray-50/70 hover:bg-white rounded-xl transition border border-gray-100 shadow-sm hover:shadow-md flex flex-col gap-2">
+                                        <div class="flex items-start gap-3">
+                                            <span class="bg-gradient-to-br from-red-100 to-red-200 text-red-700 p-2 rounded-lg flex-shrink-0 shadow-sm"><i class="fas fa-chart-line w-4 text-center"></i></span> 
+                                            <div>
+                                                <span class="font-bold text-gray-800 block mb-0.5" data-i18n="news2Title">Inflation Alert</span>
+                                                <span class="text-gray-600 leading-relaxed" data-i18n="news2Desc">Cost of chemical fertilizers expected to rise by 4% next month. Buy in bulk now.</span>
+                                            </div>
+                                        </div>
+                                        <div class="mt-1 bg-red-50 text-red-800 p-2 rounded-lg border border-red-100 text-xs flex items-start gap-2">
+                                            <i class="fas fa-magic mt-0.5 text-red-600"></i>
+                                            <span data-i18n="news2Rec">AI Rec: Buy in bulk now, or switch to cheaper organic compost alternatives.</span>
+                                        </div>
+                                    </li>
+
+                                    <!-- News Item 3 -->
+                                    <li class="p-3.5 bg-gray-50/70 hover:bg-white rounded-xl transition border border-gray-100 shadow-sm hover:shadow-md flex flex-col gap-2">
+                                        <div class="flex items-start gap-3">
+                                            <span class="bg-gradient-to-br from-orange-100 to-orange-200 text-orange-700 p-2 rounded-lg flex-shrink-0 shadow-sm"><i class="fas fa-bug w-4 text-center"></i></span> 
+                                            <div>
+                                                <span class="font-bold text-gray-800 block mb-0.5" data-i18n="news3Title">Pest Warning</span>
+                                                <span class="text-gray-600 leading-relaxed" data-i18n="news3Desc">High humidity causing early signs of Blight in neighboring districts.</span>
+                                            </div>
+                                        </div>
+                                        <div class="mt-1 bg-orange-50 text-orange-800 p-2 rounded-lg border border-orange-100 text-xs flex items-start gap-2">
+                                            <i class="fas fa-magic mt-0.5 text-orange-600"></i>
+                                            <span data-i18n="news3Rec">AI Rec: Spray preventive fungicide this week; monitor leaf undersides.</span>
+                                        </div>
+                                    </li>
+
+                                    <!-- News Item 4 -->
+                                    <li class="p-3.5 bg-gray-50/70 hover:bg-white rounded-xl transition border border-gray-100 shadow-sm hover:shadow-md flex flex-col gap-2">
+                                        <div class="flex items-start gap-3">
+                                            <span class="bg-gradient-to-br from-blue-100 to-blue-200 text-blue-700 p-2 rounded-lg flex-shrink-0 shadow-sm"><i class="fas fa-chart-pie w-4 text-center"></i></span> 
+                                            <div>
+                                                <span class="font-bold text-gray-800 block mb-0.5" data-i18n="news4Title">Market Trend</span>
+                                                <span class="text-gray-600 leading-relaxed" data-i18n="news4Desc">Export demand for organic soybeans surged by 15% this week.</span>
+                                            </div>
+                                        </div>
+                                        <div class="mt-1 bg-blue-50 text-blue-800 p-2 rounded-lg border border-blue-100 text-xs flex items-start gap-2">
+                                            <i class="fas fa-magic mt-0.5 text-blue-600"></i>
+                                            <span data-i18n="news4Rec">AI Rec: Hold current stock for 2 weeks to maximize selling price on marketplace.</span>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================== -->
+        <!-- TAB 2: MARKETPLACE             -->
+        <!-- ============================== -->
+        <div id="marketplace" class="tab-content space-y-6">
+            <!-- Animated Gradient Banner -->
+            <div class="bg-gradient-to-r from-agri-600 via-agri-800 to-agri-600 animate-gradient rounded-2xl p-6 md:p-8 text-white shadow-lg flex flex-col md:flex-row justify-between items-center gap-6 relative overflow-hidden border border-agri-500">
+                <div class="absolute -right-10 -top-10 opacity-10"><i class="fas fa-store text-9xl"></i></div>
+                <div class="md:w-2/3 relative z-10">
+                    <h2 class="text-2xl md:text-3xl font-bold mb-2 drop-shadow-md" data-i18n="marketTitle">Direct to Consumer</h2>
+                    <p class="text-agri-100 leading-relaxed font-medium" data-i18n="marketDesc">Avoid middlemen to get the best deals. Small farmers can sell directly to buyers with one tap.</p>
+                </div>
+                <div class="relative z-10 flex gap-3 flex-wrap">
+                    <!-- Messages Button -->
+                    <button onclick="openChatModal()" class="bg-white/20 hover:bg-white/30 text-white font-bold py-3 px-6 rounded-full shadow-lg transition-all transform hover:scale-105 backdrop-blur-sm border border-white/50 flex items-center">
+                        <i class="fas fa-comments mr-2 text-xl text-white"></i> <span data-i18n="messagesBtn">Messages</span>
+                    </button>
+                    <button onclick="toggleSellModal()" class="bg-white text-agri-700 font-bold py-3 px-8 rounded-full shadow-xl transition-all transform hover:scale-105 hover:bg-gray-50 hover:shadow-2xl flex items-center border-2 border-transparent hover:border-agri-100">
+                        <i class="fas fa-plus-circle mr-2 text-xl text-agri-500"></i> <span data-i18n="sellBtn">Sell Produce</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Search Bar -->
+            <div class="relative max-w-2xl mx-auto transform transition-transform hover:scale-[1.02]">
+                <input type="text" id="market-search" oninput="filterProducts()" placeholder="Search direct from farmers..." class="w-full pl-12 pr-4 py-4 border-2 border-gray-200 rounded-full focus:outline-none focus:border-agri-500 focus:ring-4 focus:ring-agri-100 shadow-sm text-lg transition bg-white/90 backdrop-blur-sm">
+                <i class="fas fa-search absolute left-5 top-5 text-gray-400 text-lg"></i>
+            </div>
+
+            <h3 class="font-bold text-xl text-gray-800 mt-8 mb-4 flex items-center" data-i18n="freshListings">
+                <i class="fas fa-leaf text-agri-500 mr-2"></i> Fresh Local Listings
+            </h3>
+            
+            <!-- Product Grid with 3D effects -->
+            <div id="product-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <!-- Product Card 1 -->
+                <div class="perspective-container">
+                    <div class="card-3d bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden cursor-pointer h-full flex flex-col">
+                        <div class="h-40 bg-gradient-to-br from-red-50 to-red-100 flex items-center justify-center text-red-500 text-6xl relative overflow-hidden">
+                            <i class="fas fa-apple-alt drop-shadow-md animate-float" style="animation-delay: 0s;"></i>
+                        </div>
+                        <div class="p-5 card-content-3d flex-grow flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-bold text-lg text-gray-800" data-i18n="itemApples">Organic Apples</h3>
+                                <p class="text-gray-500 text-sm mb-4 line-clamp-2 mt-1" data-i18n="itemApplesDesc">Direct from Farm • No Middlemen.</p>
+                            </div>
+                            <div class="flex justify-between items-center border-t border-gray-100 pt-3 mt-auto">
+                                <span class="font-black text-xl text-agri-700">₹120<span class="text-xs font-normal text-gray-500">/kg</span></span>
+                                <button onclick="openFarmerChat('app_01', 'Organic Apples', 'Farmer Ramesh')" class="bg-agri-50 hover:bg-agri-500 text-agri-600 hover:text-white w-10 h-10 rounded-full transition-colors shadow-sm" title="Message Farmer"><i class="fas fa-comments"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Product Card 2 -->
+                <div class="perspective-container">
+                    <div class="card-3d bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden cursor-pointer h-full flex flex-col">
+                        <div class="h-40 bg-gradient-to-br from-yellow-50 to-yellow-100 flex items-center justify-center text-yellow-600 text-6xl relative overflow-hidden">
+                            <i class="fas fa-seedling drop-shadow-md animate-float" style="animation-delay: 0.5s;"></i>
+                        </div>
+                        <div class="p-5 card-content-3d flex-grow flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-bold text-lg text-gray-800" data-i18n="itemWheat">Premium Wheat</h3>
+                                <p class="text-gray-500 text-sm mb-4 line-clamp-2 mt-1" data-i18n="itemWheatDesc">Pesticide Free • High Yield Variety.</p>
+                            </div>
+                            <div class="flex justify-between items-center border-t border-gray-100 pt-3 mt-auto">
+                                <span class="font-black text-xl text-agri-700">₹40<span class="text-xs font-normal text-gray-500">/kg</span></span>
+                                <button onclick="openFarmerChat('wht_02', 'Premium Wheat', 'Farmer Suresh')" class="bg-agri-50 hover:bg-agri-500 text-agri-600 hover:text-white w-10 h-10 rounded-full transition-colors shadow-sm" title="Message Farmer"><i class="fas fa-comments"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- AI Selling Modal -->
+            <div id="sell-modal" class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-opacity duration-300">
+                <div class="bg-white w-full max-w-xl rounded-2xl shadow-2xl relative animate-fade-in flex flex-col max-h-[90vh] border border-gray-200">
+                    <div class="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50/80 rounded-t-2xl">
+                        <h2 class="text-2xl font-bold text-gray-800"><i class="fas fa-store text-agri-500 mr-2 drop-shadow-sm"></i> <span data-i18n="modalTitle">List New Produce</span></h2>
+                        <button onclick="toggleSellModal()" class="text-gray-400 hover:text-red-500 hover:bg-red-50 w-8 h-8 rounded-full flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+                    </div>
+                    
+                    <div class="p-6 space-y-5 overflow-y-auto custom-scroll">
+                        <div>
+                            <label class="block text-sm font-semibold text-gray-700 mb-1" data-i18n="modalCropName">Crop Name</label>
+                            <input type="text" id="crop-name" class="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-agri-500 focus:border-agri-500 transition shadow-inner bg-gray-50">
+                        </div>
+                        
+                        <div class="border border-purple-200 rounded-xl overflow-hidden shadow-sm transition-shadow hover:shadow-md">
+                            <div class="bg-gradient-to-r from-purple-50 to-pink-50 px-4 py-3 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 border-b border-purple-100">
+                                <div>
+                                    <label class="font-bold text-sm text-purple-900 flex items-center"><i class="fas fa-magic text-purple-600 mr-2"></i> <span data-i18n="modalAIDesc">AI Crop Description</span></label>
+                                </div>
+                                <button onclick="generateAIListing()" id="btn-ai-gen" class="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold py-2 px-4 rounded-lg flex items-center transition shadow-md transform hover:-translate-y-0.5">
+                                    ✨ <span data-i18n="modalAutoGen">Auto-Generate</span>
+                                </button>
+                            </div>
+                            <div class="p-4 bg-white">
+                                <textarea id="ai-description" rows="5" class="w-full p-0 border-0 focus:ring-0 text-sm text-gray-700 resize-none"></textarea>
+                            </div>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-3">
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1" data-i18n="modalQty">Quantity</label>
+                                <input type="number" id="crop-qty" class="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-agri-500 transition shadow-inner bg-gray-50">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1" data-i18n="modalPrice">Price</label>
+                                <div class="relative">
+                                    <span class="absolute left-3 top-3 text-gray-500 font-bold">₹</span>
+                                    <input type="number" id="crop-price" class="w-full pl-8 pr-2 py-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-agri-500 transition shadow-inner bg-gray-50">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-gray-700 mb-1" data-i18n="modalUnit">Unit</label>
+                                <select id="crop-unit" class="w-full p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-agri-500 bg-white shadow-sm cursor-pointer">
+                                    <option>Kg</option>
+                                    <option>Quintal</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- AI Assistant Configuration -->
+                        <div class="border border-indigo-200 rounded-xl overflow-hidden shadow-sm transition-shadow hover:shadow-md">
+                            <div class="bg-gradient-to-r from-indigo-50 to-blue-50 px-4 py-3 flex justify-between items-center border-b border-indigo-100">
+                                <label class="font-bold text-sm text-indigo-900 flex items-center cursor-pointer">
+                                    <i class="fas fa-robot text-indigo-600 mr-2"></i> <span data-i18n="modalAIToggle">Enable AI Chat Assistant</span>
+                                </label>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input type="checkbox" id="ai-chat-toggle" class="sr-only peer" checked onchange="toggleAIInstructions()">
+                                    <div class="w-11 h-6 bg-gray-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-indigo-600"></div>
+                                </label>
+                            </div>
+                            <div id="ai-instructions-container" class="p-4 bg-white">
+                                <input type="text" id="ai-instructions" class="w-full p-3 border border-indigo-200 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 outline-none transition shadow-inner bg-gray-50" placeholder="AI Instructions (e.g., lowest acceptable price)">
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="p-6 border-t border-gray-100 bg-gray-50 rounded-b-2xl">
+                        <button onclick="publishListing()" id="btn-publish" class="w-full bg-gradient-to-r from-agri-500 to-agri-600 hover:from-agri-600 hover:to-agri-700 text-white font-bold py-3.5 rounded-xl shadow-lg transition-transform transform hover:-translate-y-1 flex justify-center items-center text-lg">
+                            <span data-i18n="modalPublishBtn">Publish to Marketplace</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Marketplace Chat Modal -->
+            <div id="market-chat-modal" class="hidden fixed inset-0 bg-gray-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4 transition-opacity duration-300">
+                <div class="bg-white w-full max-w-2xl rounded-2xl shadow-2xl relative flex flex-col h-[600px] border border-gray-200">
+                    
+                    <!-- Chat Header -->
+                    <div class="p-4 border-b border-gray-100 flex justify-between items-center bg-gray-50/80 rounded-t-2xl">
+                        <h2 class="text-lg font-bold text-gray-800 flex items-center">
+                            <i class="fas fa-comments text-agri-500 mr-2 drop-shadow-sm"></i> 
+                            <span data-i18n="chatTitle">Direct Farmer Chat</span>
+                        </h2>
+                        <div class="flex items-center gap-3">
+                            <!-- Thread Selector -->
+                            <select id="chat-thread-selector" onchange="switchChatThread(this.value)" class="text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-agri-500 p-1.5 bg-white shadow-sm outline-none cursor-pointer max-w-[150px] truncate">
+                                <!-- Options dynamically generated -->
+                            </select>
+                            <button onclick="closeChatModal()" class="text-gray-400 hover:text-red-500 hover:bg-red-50 w-8 h-8 rounded-full flex items-center justify-center transition-colors"><i class="fas fa-times"></i></button>
+                        </div>
+                    </div>
+                    
+                    <!-- Chat Body -->
+                    <div id="market-chat-history" class="flex-1 p-4 overflow-y-auto custom-scroll space-y-4 bg-gray-50/30 flex flex-col">
+                        <!-- Messages dynamically populated here -->
+                    </div>
+                    
+                    <!-- Chat Footer -->
+                    <div class="p-4 border-t border-gray-100 bg-white rounded-b-2xl flex gap-2">
+                        <input type="text" id="market-chat-input" placeholder="Type a message..." class="flex-1 p-3 border border-gray-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-agri-500 transition shadow-inner bg-gray-50" onkeypress="if(event.key === 'Enter') sendMarketMessage()">
+                        <button onclick="sendMarketMessage()" class="bg-gradient-to-r from-agri-500 to-agri-600 hover:from-agri-600 hover:to-agri-700 text-white w-12 h-12 rounded-xl shadow-md transition-transform transform hover:-translate-y-1 flex items-center justify-center"><i class="fas fa-paper-plane"></i></button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <style>
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(15px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+    </style>
+
+    <script>
+        // ==========================================
+        // GEMINI API CONFIGURATION
+        // ==========================================
+        const apiKey = "AIzaSyBecVFClNPAIBsucD0D7328ZNAywRQiXY4"; // Provided API key
+        const modelNameText = "gemini-3-flash-preview";
+
+        // Global state for language
+        let currentLanguageName = "English";
+
+        // Comprehensive Translation Dictionary
+        const translations = {
+            en: {
+                aiTab: 'AI for Farmers',
+                marketTab: 'Marketplace',
+                weatherTitle: 'Weather & Protection',
+                moisture: 'Moisture',
+                uvRays: 'UV Rays',
+                high: 'High',
+                wind: 'Wind',
+                precip: 'Precip.',
+                weatherSunny: 'Sunny',
+                weatherRainy: 'Rainy',
+                weatherCloudy: 'Cloudy',
+                weatherPartly: 'Partly Cloudy',
+                todayLabel: 'Today',
+                weatherRecTitle: 'Recommended Steps',
+                weatherRecDesc: 'Heavy rain expected tomorrow. <strong>Do not irrigate today</strong> to tackle the rain of tomorrow and prevent root rot.',
+                weatherRecSunny: 'Clear skies today. <strong>Ensure optimal irrigation</strong> to maintain soil moisture.',
+                weatherRecRainy: 'Heavy rain expected. <strong>Do not irrigate today</strong> to prevent root rot.',
+                weatherRecCloudy: 'High moisture detected. <strong>Monitor closely</strong> for fungal growth and pests.',
+                weatherRecWindy: 'Strong winds expected. <strong>Secure loose equipment</strong> and young saplings.',
+                
+                cropAnalysisTitle: 'Next Crop Analysis',
+                cropAnalysisDesc: 'Enter your farm details for a tailored recommendation, or ask the AI directly.',
+                soilType: 'Soil Type',
+                soilLoam: 'Loam',
+                soilClay: 'Clay',
+                soilSandy: 'Sandy',
+                soilBlack: 'Black Cotton',
+                prevCrop: 'Previous Crop',
+                farmSize: 'Farm Size (Acres)',
+                runAnalysisBtn: 'Run Deep Analysis',
+                orAskDirectly: 'Or ask AI directly',
+                backToForm: 'Back to Details',
+                
+                harvestTitle: 'Harvesting & Storage Planner',
+                machineHarvest: 'Machine Harvester',
+                manualLabor: 'Manual Labor',
+                harvestRecTitle: 'Recommendation:',
+                harvestRecDesc: 'Tap an option above to see detailed AI recommendations and storage tips.',
+                
+                newsTitle: 'Real-Time Alerts',
+                news1Title: 'Government Subsidies',
+                news1Desc: 'New 20% rebate announced for high-yield wheat seeds in your region.',
+                news1Rec: 'AI Rec: Apply via state portal before month-end to secure rebate.',
+                news2Title: 'Inflation Alert',
+                news2Desc: 'Cost of chemical fertilizers expected to rise by 4% next month. Buy in bulk now.',
+                news2Rec: 'AI Rec: Buy in bulk now, or switch to cheaper organic compost alternatives.',
+                news3Title: 'Pest Warning',
+                news3Desc: 'High humidity causing early signs of Blight in neighboring districts.',
+                news3Rec: 'AI Rec: Spray preventive fungicide this week; monitor leaf undersides.',
+                news4Title: 'Market Trend',
+                news4Desc: 'Export demand for organic soybeans surged by 15% this week.',
+                news4Rec: 'AI Rec: Hold current stock for 2 weeks to maximize selling price on marketplace.',
+                
+                marketTitle: 'Direct to Consumer',
+                marketDesc: 'Avoid middlemen to get the best deals. Small farmers can sell directly to buyers with one tap.',
+                sellBtn: 'Sell Produce',
+                messagesBtn: 'Messages', 
+                freshListings: 'Fresh Local Listings',
+                itemApples: 'Organic Apples',
+                itemApplesDesc: 'Direct from Farm • No Middlemen.',
+                itemWheat: 'Premium Wheat',
+                itemWheatDesc: 'Pesticide Free • High Yield Variety.',
+                modalTitle: 'List New Produce',
+                modalCropName: 'Crop Name',
+                modalAIDesc: 'AI Crop Description',
+                modalAutoGen: 'Auto-Generate',
+                modalQty: 'Quantity',
+                modalPrice: 'Price',
+                modalUnit: 'Unit',
+                modalPublishBtn: 'Publish to Marketplace',
+                chatTitle: 'Direct Farmer Chat',
+                modalAIToggle: 'Enable AI Chat Assistant',
+                aiDisabledMsg: 'is currently offline. AI auto-reply is disabled.'
+            },
+            hi: {
+                aiTab: 'किसानों के लिए AI',
+                marketTab: 'बाज़ार',
+                weatherTitle: 'मौसम और सुरक्षा',
+                moisture: 'नमी',
+                uvRays: 'यूवी किरणें',
+                high: 'उच्च',
+                wind: 'हवा',
+                precip: 'बारिश',
+                weatherSunny: 'धूप',
+                weatherRainy: 'बारिश',
+                weatherCloudy: 'बादलमय',
+                weatherPartly: 'आंशिक बादल',
+                todayLabel: 'आज',
+                weatherRecTitle: 'सुझाए गए कदम',
+                weatherRecDesc: 'कल भारी बारिश की उम्मीद है। <strong>आज सिंचाई न करें</strong> ताकि जड़ों को सड़ने से बचाया जा सके।',
+                weatherRecSunny: 'आज आसमान साफ है। मिट्टी की नमी बनाए रखने के लिए <strong>इष्टतम सिंचाई सुनिश्चित करें</strong>।',
+                weatherRecRainy: 'भारी बारिश की उम्मीद है। जड़ों को सड़ने से बचाने के लिए <strong>आज सिंचाई न करें</strong>।',
+                weatherRecCloudy: 'उच्च नमी पाई गई। फंगल वृद्धि और कीटों के लिए <strong>कड़ी निगरानी रखें</strong>।',
+                weatherRecWindy: 'तेज हवाओं की उम्मीद है। <strong>ढीले उपकरणों</strong> और छोटे पौधों को सुरक्षित करें।',
+                
+                cropAnalysisTitle: 'अगली फसल का विश्लेषण',
+                cropAnalysisDesc: 'सुझाव के लिए अपने खेत का विवरण दर्ज करें, या सीधे AI से पूछें।',
+                soilType: 'मिट्टी का प्रकार',
+                soilLoam: 'दोमट',
+                soilClay: 'चिकनी',
+                soilSandy: 'रेतीली',
+                soilBlack: 'काली कपास',
+                prevCrop: 'पिछली फसल',
+                farmSize: 'खेत का आकार (एकड़)',
+                runAnalysisBtn: 'गहन विश्लेषण चलाएं',
+                orAskDirectly: 'या सीधे AI से पूछें',
+                backToForm: 'विवरण पर वापस जाएं',
+
+                harvestTitle: 'कटाई और भंडारण योजनाकार',
+                machineHarvest: 'मशीन हार्वेस्टर',
+                manualLabor: 'हाथ का श्रम',
+                harvestRecTitle: 'सुझाव:',
+                harvestRecDesc: 'विस्तृत AI अनुशंसाओं और भंडारण युक्तियों को देखने के लिए ऊपर दिए गए विकल्प पर टैप करें।',
+                
+                newsTitle: 'रीयल-टाइम अलर्ट',
+                news1Title: 'सरकारी सब्सिडी',
+                news1Desc: 'गेहूं के बीजों पर 20% की नई छूट की घोषणा।',
+                news1Rec: 'AI सलाह: छूट सुरक्षित करने के लिए महीने के अंत से पहले राज्य पोर्टल के माध्यम से आवेदन करें।',
+                news2Title: 'मुद्रास्फीति अलर्ट',
+                news2Desc: 'अगले महीने उर्वरकों की कीमत 4% बढ़ने की उम्मीद है।',
+                news2Rec: 'AI सलाह: अभी थोक में खरीदें, या सस्ते जैविक खाद के विकल्पों पर स्विच करें।',
+                news3Title: 'कीट चेतावनी',
+                news3Desc: 'पड़ोसी जिलों में उच्च आर्द्रता के कारण ब्लाइट (झुलसा रोग) के शुरुआती लक्षण।',
+                news3Rec: 'AI सलाह: इस सप्ताह निवारक कवकनाशी का छिड़काव करें; पत्तियों के निचले हिस्से की निगरानी करें।',
+                news4Title: 'बाज़ार का रुझान',
+                news4Desc: 'इस सप्ताह जैविक सोयाबीन की निर्यात मांग में 15% की वृद्धि हुई।',
+                news4Rec: 'AI सलाह: बाज़ार में अधिकतम बिक्री मूल्य प्राप्त करने के लिए वर्तमान स्टॉक को 2 सप्ताह तक रोक कर रखें।',
+                
+                marketTitle: 'सीधे ग्राहक तक',
+                marketDesc: 'बिचौलियों से बचें और सर्वोत्तम सौदे पाएं।',
+                sellBtn: 'उपज बेचें',
+                messagesBtn: 'संदेश', 
+                freshListings: 'ताजा स्थानीय लिस्टिंग',
+                itemApples: 'जैविक सेब',
+                itemApplesDesc: 'सीधे खेत से • कोई बिचौलिया नहीं।',
+                itemWheat: 'प्रीमियम गेहूं',
+                itemWheatDesc: 'कीटनाशक मुक्त • उच्च उपज किस्म।',
+                modalTitle: 'नई उपज सूचीबद्ध करें',
+                modalCropName: 'फसल का नाम',
+                modalAIDesc: 'AI फसल विवरण',
+                modalAutoGen: 'स्वतः उत्पन्न करें',
+                modalQty: 'मात्रा',
+                modalPrice: 'कीमत',
+                modalUnit: 'इकाई',
+                modalPublishBtn: 'बाज़ार में प्रकाशित करें',
+                chatTitle: 'सीधा किसान चैट',
+                modalAIToggle: 'AI चैट सहायक सक्षम करें',
+                aiDisabledMsg: 'वर्तमान में ऑफ़लाइन है। AI ऑटो-रिप्लाई अक्षम है।'
+            },
+            mr: {
+                aiTab: 'शेतकऱ्यांसाठी AI',
+                marketTab: 'बाजारपेठ',
+                weatherTitle: 'हवामान आणि संरक्षण',
+                moisture: 'ओलावा',
+                uvRays: 'अतिनील किरणे',
+                high: 'उच्च',
+                wind: 'वारा',
+                precip: 'पाऊस',
+                weatherSunny: 'निरभ्र',
+                weatherRainy: 'पावसाळी',
+                weatherCloudy: 'ढगाळ',
+                weatherPartly: 'अंशतः ढगाळ',
+                todayLabel: 'आज',
+                weatherRecTitle: 'शिफारस केलेली पावले',
+                weatherRecDesc: 'उद्या मुसळधार पावसाची शक्यता आहे. <strong>आज सिंचन करू नका</strong>.',
+                weatherRecSunny: 'आज आकाश निरभ्र आहे. मातीतील ओलावा टिकवण्यासाठी <strong>योग्य सिंचन करा</strong>.',
+                weatherRecRainy: 'मुसळधार पावसाची शक्यता. मुळांची सड टाळण्यासाठी <strong>आज सिंचन करू नका</strong>.',
+                weatherRecCloudy: 'जास्त ओलावा आढळला. बुरशी आणि कीटकांसाठी <strong>बारकाईने लक्ष ठेवा</strong>.',
+                weatherRecWindy: 'सोसाट्याच्या वाऱ्याची शक्यता. <strong>उपकरणे आणि रोपे</strong> सुरक्षित ठेवा.',
+                
+                cropAnalysisTitle: 'पुढील पिकाचे विश्लेषण',
+                cropAnalysisDesc: 'सल्ल्यासाठी शेतीचा तपशील प्रविष्ट करा किंवा AI ला थेट विचारा.',
+                soilType: 'मातीचा प्रकार',
+                soilLoam: 'पोयटा',
+                soilClay: 'चिकणमाती',
+                soilSandy: 'वाळू मिश्रित',
+                soilBlack: 'काळी माती',
+                prevCrop: 'मागील पीक',
+                farmSize: 'शेतीचा आकार (एकर)',
+                runAnalysisBtn: 'सखोल विश्लेषण करा',
+                orAskDirectly: 'किंवा AI ला थेट विचारा',
+                backToForm: 'तपशीलावर परत जा',
+
+                harvestTitle: 'कापणी आणि साठवण नियोजन',
+                machineHarvest: 'मशीन हार्वेस्टर',
+                manualLabor: 'मजूर',
+                harvestRecTitle: 'शिफारस:',
+                harvestRecDesc: 'तपशीलवार AI शिफारसी आणि साठवणुकीच्या टिप्स पाहण्यासाठी वरील पर्यायावर टॅप करा.',
+                
+                newsTitle: 'रिअल-टाइम अलर्ट',
+                news1Title: 'सरकारी अनुदान',
+                news1Desc: 'गव्हाच्या बियाणांवर 20% नवीन सवलत जाहीर.',
+                news1Rec: 'AI सल्ला: सवलत मिळवण्यासाठी महिन्याअखेरीस राज्य पोर्टलद्वारे अर्ज करा.',
+                news2Title: 'महागाईचा इशारा',
+                news2Desc: 'पुढील महिन्यात रासायनिक खतांच्या किमती 4% ने वाढण्याची शक्यता.',
+                news2Rec: 'AI सल्ला: आत्ताच मोठ्या प्रमाणात खरेदी करा किंवा सेंद्रिय खताकडे वळा.',
+                news3Title: 'कीटक इशारा',
+                news3Desc: 'शेजारील जिल्ह्यांमध्ये जास्त आर्द्रतेमुळे करपा (Blight) रोगाची प्राथमिक लक्षणे.',
+                news3Rec: 'AI सल्ला: या आठवड्यात प्रतिबंधक बुरशीनाशकाची फवारणी करा; पानांच्या खालच्या बाजूचे निरीक्षण करा.',
+                news4Title: 'बाजारपेठेचा कल',
+                news4Desc: 'या आठवड्यात सेंद्रिय सोयाबीनच्या निर्यात मागणीत 15% वाढ.',
+                news4Rec: 'AI सल्ला: बाजारपेठेत जास्तीत जास्त नफा मिळवण्यासाठी सध्याचा साठा 2 आठवडे राखून ठेवा.',
+                
+                marketTitle: 'थेट ग्राहकांपर्यंत',
+                marketDesc: 'मध्यस्थांना टाळा आणि सर्वोत्तम सौदे मिळवा.',
+                sellBtn: 'उत्पादन विका',
+                messagesBtn: 'संदेश', 
+                freshListings: 'ताजी स्थानिक उत्पादने',
+                itemApples: 'सेंद्रिय सफरचंद',
+                itemApplesDesc: 'थेट शेतातून • कोणतेही मध्यस्थ नाहीत.',
+                itemWheat: 'प्रीमियम गहू',
+                itemWheatDesc: 'कीटकनाशक मुक्त • उच्च उत्पादन.',
+                modalTitle: 'नवीन उत्पादन नोंदवा',
+                modalCropName: 'पिकाचे नाव',
+                modalAIDesc: 'AI पीक वर्णन',
+                modalAutoGen: 'स्वयंचलित व्युत्पन्न करा',
+                modalQty: 'प्रमाण',
+                modalPrice: 'किंमत',
+                modalUnit: 'एकक',
+                modalPublishBtn: 'बाजारपेठेत प्रकाशित करा',
+                chatTitle: 'थेट शेतकरी गप्पा',
+                modalAIToggle: 'AI चॅट असिस्टंट सक्षम करा',
+                aiDisabledMsg: 'सध्या ऑफलाइन आहे. AI ऑटो-रिप्लाय अक्षम आहे.'
+            },
+            ta: {
+                aiTab: 'விவசாயிகளுக்கு AI',
+                marketTab: 'சந்தை',
+                weatherTitle: 'வானிலை & பாதுகாப்பு',
+                moisture: 'ஈரப்பதம்',
+                uvRays: 'புற ஊதா கதிர்கள்',
+                high: 'உயர்',
+                wind: 'காற்று',
+                precip: 'மழை.',
+                weatherSunny: 'வெயில்',
+                weatherRainy: 'மழை',
+                weatherCloudy: 'மேகமூட்டம்',
+                weatherPartly: 'ஓரளவு மேகமூட்டம்',
+                todayLabel: 'இன்று',
+                weatherRecTitle: 'பரிந்துரைக்கப்பட்ட படிகள்',
+                weatherRecDesc: 'நாளை பலத்த மழை பெய்யக்கூடும். <strong>இன்று நீர்ப்பாசனம் செய்ய வேண்டாம்</strong>.',
+                weatherRecSunny: 'இன்று வானம் தெளிவாக உள்ளது. மண்ணின் ஈரப்பதத்தை பராமரிக்க <strong>சரியான நீர்ப்பாசனத்தை உறுதி செய்யவும்</strong>.',
+                weatherRecRainy: 'பலத்த மழை எதிர்பார்க்கப்படுகிறது. வேர் அழுகுவதைத் தடுக்க <strong>இன்று நீர்ப்பாசனம் செய்ய வேண்டாம்</strong>.',
+                weatherRecCloudy: 'அதிக ஈரப்பதம் கண்டறியப்பட்டுள்ளது. பூஞ்சை மற்றும் பூச்சிகளை <strong>கண்காணிக்கவும்</strong>.',
+                weatherRecWindy: 'பலத்த காற்று வீசக்கூடும். <strong>உபகரணங்கள் மற்றும் மரக்கன்றுகளை</strong> பாதுகாக்கவும்.',
+                
+                cropAnalysisTitle: 'அடுத்த பயிர் பகுப்பாய்வு',
+                cropAnalysisDesc: 'பரிந்துரைக்கு உங்கள் பண்ணை விவரங்களை உள்ளிடவும், அல்லது AI இடம் நேரடியாக கேட்கவும்.',
+                soilType: 'மண் வகை',
+                soilLoam: 'களிமண்',
+                soilClay: 'களி',
+                soilSandy: 'மணல்',
+                soilBlack: 'கரிசல் மண்',
+                prevCrop: 'முந்தைய பயிர்',
+                farmSize: 'பண்ணை அளவு (ஏக்கர்)',
+                runAnalysisBtn: 'ஆழமான பகுப்பாய்வு செய்க',
+                orAskDirectly: 'அல்லது நேரடியாக கேட்கவும்',
+                backToForm: 'விவரங்களுக்கு திரும்பு',
+
+                harvestTitle: 'அறுவடை & சேமிப்பு திட்டம்',
+                machineHarvest: 'இயந்திர அறுவடை',
+                manualLabor: 'உடல் உழைப்பு',
+                harvestRecTitle: 'பரிந்துரை:',
+                harvestRecDesc: 'விரிவான AI பரிந்துரைகள் மற்றும் சேமிப்பு குறிப்புகளைக் காண மேலே உள்ள விருப்பத்தைத் தட்டவும்.',
+                
+                newsTitle: 'நிகழ்நேர விழிப்பூட்டல்கள்',
+                news1Title: 'அரசு மானியங்கள்',
+                news1Desc: 'கோதுமை விதைகளுக்கு 20% புதிய தள்ளுபடி.',
+                news1Rec: 'AI பரிந்துரை: தள்ளுபடியைப் பெற மாத இறுதிக்குள் மாநில போர்ட்டல் மூலம் விண்ணப்பிக்கவும்.',
+                news2Title: 'பணவீக்க எச்சரிக்கை',
+                news2Desc: 'உரங்களின் விலை அடுத்த மாதம் 4% உயர வாய்ப்புள்ளது.',
+                news2Rec: 'AI பரிந்துரை: மொத்தமாக வாங்கவும் அல்லது இயற்கை உரத்திற்கு மாறவும்.',
+                news3Title: 'பூச்சி எச்சரிக்கை',
+                news3Desc: 'அண்டை மாவட்டங்களில் அதிக ஈரப்பதம் காரணமாக அழுகல் நோயின் ஆரம்ப அறிகுறிகள்.',
+                news3Rec: 'AI பரிந்துரை: இந்த வாரம் தடுப்பு பூஞ்சைக் கொல்லியைத் தெளிக்கவும்; இலைகளைக் கண்காணிக்கவும்.',
+                news4Title: 'சந்தை போக்கு',
+                news4Desc: 'ஆர்கானிக் சோயாபீன்களுக்கான ஏற்றுமதி தேவை இந்த வாரம் 15% அதிகரித்துள்ளது.',
+                news4Rec: 'AI பரிந்துரை: சந்தையில் அதிகபட்ச விலையைப் பெற தற்போதைய இருப்பை 2 வாரங்களுக்கு வைத்திருக்கவும்.',
+                
+                marketTitle: 'நேரடியாக நுகர்வோருக்கு',
+                marketDesc: 'இடைத்தரகர்களைத் தவிர்த்து சிறந்த சலுகைகளைப் பெறுங்கள்.',
+                sellBtn: 'பொருட்களை விற்க',
+                messagesBtn: 'செய்திகள்', 
+                freshListings: 'புதிய உள்ளூர் பட்டியல்',
+                itemApples: 'ஆர்கானிக் ஆப்பிள்',
+                itemApplesDesc: 'நேரடியாக பண்ணையில் இருந்து • இடைத்தரகர்கள் இல்லை.',
+                itemWheat: 'பிரீமியம் கோதுமை',
+                itemWheatDesc: 'பூச்சிக்கொல்லி அற்றது • அதிக விளைச்சல்.',
+                modalTitle: 'புதிய விளைபொருளைப் பட்டியலிடு',
+                modalCropName: 'பயிர் பெயர்',
+                modalAIDesc: 'AI பயிர் விளக்கம்',
+                modalAutoGen: 'தானாக உருவாக்கு',
+                modalQty: 'அளவு',
+                modalPrice: 'விலை',
+                modalUnit: 'அலகு',
+                modalPublishBtn: 'சந்தையில் வெளியிடு',
+                chatTitle: 'நேரடி விவசாயி அரட்டை',
+                modalAIToggle: 'AI அரட்டை உதவியாளரை இயக்கு',
+                aiDisabledMsg: 'தற்போது ஆஃப்லைனில் உள்ளார். AI தானியங்கு பதில் முடக்கப்பட்டுள்ளது.'
+            },
+            te: {
+                aiTab: 'రైతుల కోసం AI',
+                marketTab: 'మార్కెట్',
+                weatherTitle: 'వాతావరణం & రక్షణ',
+                moisture: 'తేమ',
+                uvRays: 'UV కిరణాలు',
+                high: 'అధిక',
+                wind: 'గాలి',
+                precip: 'అవపాతం',
+                weatherSunny: 'ఎండ',
+                weatherRainy: 'వర్షం',
+                weatherCloudy: 'మేఘావృతం',
+                weatherPartly: 'పాక్షికంగా మేఘావృతం',
+                todayLabel: 'నేడు',
+                weatherRecTitle: 'సిఫార్సు చేసిన దశలు',
+                weatherRecDesc: 'రేపు భారీ వర్షం కురిసే అవకాశం ఉంది. <strong>ఈరోజు నీరు పెట్టకండి</strong>.',
+                weatherRecSunny: 'ఈ రోజు ఆకాశం నిర్మలంగా ఉంది. నేల తేమను నిర్వహించడానికి <strong>సరైన నీటిపారుదలని నిర్ధారించుకోండి</strong>.',
+                weatherRecRainy: 'భారీ వర్షం కురిసే అవకాశం ఉంది. రూట్ రాట్‌ను నివారించడానికి <strong>ఈరోజు నీరు పెట్టకండి</strong>.',
+                weatherRecCloudy: 'అధిక తేమ కనుగొనబడింది. ఫంగస్ మరియు తెగుళ్ళ కోసం <strong>పర్యవేక్షించండి</strong>.',
+                weatherRecWindy: 'బలమైన గాలులు వీచే అవకాశం ఉంది. <strong>పరికరాలు మరియు మొక్కలను</strong> సురక్షితంగా ఉంచండి.',
+                
+                cropAnalysisTitle: 'తదుపరి పంట విశ్లేషణ',
+                cropAnalysisDesc: 'సిఫార్సు కోసం మీ పొలం వివరాలను నమోదు చేయండి, లేదా AI ని నేరుగా అడగండి.',
+                soilType: 'నేల రకం',
+                soilLoam: 'లోమ్',
+                soilClay: 'బంకమట్టి',
+                soilSandy: 'ఇసుక',
+                soilBlack: 'నల్ల రేగడి',
+                prevCrop: 'మునుపటి పంట',
+                farmSize: 'పొలం పరిమాణం (ఎకరాలు)',
+                runAnalysisBtn: 'లోతైన విశ్లేషణ చేయండి',
+                orAskDirectly: 'లేదా నేరుగా AI ని అడగండి',
+                backToForm: 'వివరాలకు తిరిగి వెళ్ళు',
+
+                harvestTitle: 'హార్వెస్టింగ్ & స్టోరేజ్ ప్లానర్',
+                machineHarvest: 'మెషిన్ హార్వెస్టర్',
+                manualLabor: 'మాన్యువల్ లేబర్',
+                harvestRecTitle: 'సిఫార్సు:',
+                harvestRecDesc: 'వివరణాత్మక AI సిఫార్సులు మరియు నిల్వ చిట్కాలను చూడటానికి పై ఎంపికపై నొక్కండి.',
+                
+                newsTitle: 'రియల్-టైమ్ అలర్ట్స్',
+                news1Title: 'ప్రభుత్వ సబ్సిడీలు',
+                news1Desc: 'గోధుమ విత్తనాలకు 20% రిబేట్ ప్రకటించారు.',
+                news1Rec: 'AI సిఫార్సు: రిబేట్ పొందడానికి నెలఖారులోపు రాష్ట్ర పోర్టల్ ద్వారా దరఖాస్తు చేసుకోండి.',
+                news2Title: 'ద్రవ్యోల్బణం అలర్ట్',
+                news2Desc: 'వచ్చే నెలలో ఎరువుల ధర 4% పెరిగే అవకాశం ఉంది.',
+                news2Rec: 'AI సిఫార్సు: ఇప్పుడే బల్క్‌గా కొనండి లేదా సేంద్రియ ఎరువులకు మారండి.',
+                news3Title: 'తెగులు హెచ్చరిక',
+                news3Desc: 'పొరుగు జిల్లాల్లో అధిక తేమ కారణంగా బ్లైట్ వ్యాధి ప్రారంభ సంకేతాలు.',
+                news3Rec: 'AI సిఫార్సు: ఈ వారం నివారణ ఫంగిసైడ్‌ను పిచికారీ చేయండి; ఆకుల కింది భాగాన్ని పర్యవేక్షించండి.',
+                news4Title: 'మార్కెట్ ట్రెండ్',
+                news4Desc: 'ఈ వారం సేంద్రియ సోయాబీన్స్ ఎగుమతి డిమాండ్ 15% పెరిగింది.',
+                news4Rec: 'AI సిఫార్సు: మార్కెట్‌లో గరిష్ట ధరను పొందడానికి ప్రస్తుత స్టాక్‌ను 2 వారాల పాటు ఉంచండి.',
+                
+                marketTitle: 'నేరుగా వినియోగదారునికి',
+                marketDesc: 'మధ్యవర్తులను నివారించండి మరియు ఉత్తమ డీల్స్ పొందండి.',
+                sellBtn: 'ఉత్పత్తిని అమ్మండి',
+                messagesBtn: 'సందేశాలు', 
+                freshListings: 'తాజా స్థానిక లిస్టింగ్స్',
+                itemApples: 'ఆర్గానిక్ యాపిల్స్',
+                itemApplesDesc: 'నేరుగా పొలం నుండి • మధ్యవర్తులు లేరు.',
+                itemWheat: 'ప్రీమియం గోధుమ',
+                itemWheatDesc: 'పురుగుమందులు లేనివి • అధిక దిగుబడి రకం.',
+                modalTitle: 'కొత్త ఉత్పత్తిని జాబితా చేయండి',
+                modalCropName: 'పంట పేరు',
+                modalAIDesc: 'AI పంట వివరణ',
+                modalAutoGen: 'ఆటో-జనరేట్',
+                modalQty: 'పరిమాణం',
+                modalPrice: 'ధర',
+                modalUnit: 'యూనిట్',
+                modalPublishBtn: 'మార్కెట్‌లో ప్రచురించండి',
+                chatTitle: 'ప్రత్యక్ష రైతు చాట్',
+                modalAIToggle: 'AI చాట్ అసిస్టెంట్‌ను ప్రారంభించండి',
+                aiDisabledMsg: 'ప్రస్తుతం ఆఫ్‌లైన్‌లో ఉన్నారు. AI ఆటో-రిప్లై నిలిపివేయబడింది.'
+            }
+        };
+
+        const langNameMap = {
+            'en': 'English', 'hi': 'Hindi', 'mr': 'Marathi', 'ta': 'Tamil', 'te': 'Telugu'
+        };
+
+        function changeLanguage(langCode) {
+            currentLanguageName = langNameMap[langCode];
+            
+            // Loop through all elements with data-i18n attribute and update text
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[langCode][key]) {
+                    el.innerHTML = translations[langCode][key];
+                }
+            });
+
+            // Update placeholders dynamically based on language context
+            const placeholders = {
+                en: { search: "Search direct from farmers...", customQ: "Ask a follow-up question...", prevCrop: "e.g. Wheat", farmSize: "e.g. 5", directAsk: "Type your farming question here...", typeMsg: "Type a message...", aiInst: "AI Instructions (e.g., lowest acceptable price)" },
+                hi: { search: "किसानों से सीधे खोजें...", customQ: "एक अनुवर्ती प्रश्न पूछें...", prevCrop: "उदा. गेहूं", farmSize: "उदा. 5", directAsk: "अपना खेती का सवाल यहाँ लिखें...", typeMsg: "एक संदेश टाइप करें...", aiInst: "AI निर्देश (उदा. न्यूनतम स्वीकार्य मूल्य)" },
+                mr: { search: "शेतकऱ्यांकडून थेट शोधा...", customQ: "पुढील प्रश्न विचारा...", prevCrop: "उदा. गहू", farmSize: "उदा. 5", directAsk: "तुमचा शेतीचा प्रश्न येथे टाइप करा...", typeMsg: "एक संदेश टाइप करा...", aiInst: "AI सूचना (उदा. किमान स्वीकार्य किंमत)" },
+                ta: { search: "விவசாயிகளிடமிருந்து தேடுங்கள்...", customQ: "ஒரு கேள்வி கேளுங்கள்...", prevCrop: "எ.கா. கோதுமை", farmSize: "எ.கா. 5", directAsk: "உங்கள் கேள்வியை இங்கு தட்டச்சு செய்யவும்...", typeMsg: "ஒரு செய்தியை தட்டச்சு செய்க...", aiInst: "AI அறிவுறுத்தல்கள் (எ.கா. குறைந்தபட்ச விலை)" },
+                te: { search: "రైతుల నుండి వెతకండి...", customQ: "ప్రశ్న అడగండి...", prevCrop: "ఉదా. గోధుమ", farmSize: "ఉదా. 5", directAsk: "మీ వ్యవసాయ ప్రశ్నను ఇక్కడ టైప్ చేయండి...", typeMsg: "సందేశాన్ని టైప్ చేయండి...", aiInst: "AI సూచనలు (ఉదా. కనిష్ట ధర)" }
+            };
+            document.getElementById('market-search').placeholder = placeholders[langCode].search;
+            document.getElementById('custom-question').placeholder = placeholders[langCode].customQ;
+            document.getElementById('farm-prev-crop').placeholder = placeholders[langCode].prevCrop;
+            document.getElementById('farm-size').placeholder = placeholders[langCode].farmSize;
+            document.getElementById('direct-ask-input').placeholder = placeholders[langCode].directAsk;
+            document.getElementById('market-chat-input').placeholder = placeholders[langCode].typeMsg;
+            
+            if(document.getElementById('ai-instructions')) {
+                document.getElementById('ai-instructions').placeholder = placeholders[langCode].aiInst;
+            }
+
+            // Visual feedback on language selector
+            const selectEl = document.getElementById('language-selector');
+            selectEl.classList.add('ring-4', 'ring-agri-500');
+            setTimeout(() => selectEl.classList.remove('ring-4', 'ring-agri-500'), 400);
+        }
+
+        // --- Vanilla 3D Tilt Effect ---
+        function init3DTilt() {
+            if (window.matchMedia("(hover: hover)").matches) {
+                const cards = document.querySelectorAll('.card-3d');
+                cards.forEach(card => {
+                    card.addEventListener('mousemove', (e) => {
+                        const rect = card.getBoundingClientRect();
+                        const x = e.clientX - rect.left;
+                        const y = e.clientY - rect.top;
+                        const centerX = rect.width / 2;
+                        const centerY = rect.height / 2;
+                        const rotateX = ((y - centerY) / centerY) * -3; 
+                        const rotateY = ((x - centerX) / centerX) * 3;
+                        card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg)`;
+                    });
+                    card.addEventListener('mouseleave', () => {
+                        card.style.transform = `rotateX(0deg) rotateY(0deg)`;
+                    });
+                });
+            }
+        }
+        document.addEventListener('DOMContentLoaded', init3DTilt);
+
+
+        // =========================================================================
+        // GEMINI API INTEGRATION
+        // OPTIMIZED TO USE GEMINI 3 FLASH PREVIEW
+        // =========================================================================
+        async function callGeminiAPI(prompt, systemInstruction = "", maxRetries = 5) {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelNameText}:generateContent?key=${apiKey}`;
+            
+            let payload = {
+                contents: [{ role: "user", parts: [{ text: prompt }] }]
+            };
+
+            if (systemInstruction) {
+                payload.systemInstruction = { parts: [{ text: systemInstruction }] };
+            }
+
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, {
+                        method: "POST",
+                        headers: { 
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify(payload)
+                    });
+                    
+                    if (!response.ok) {
+                        const errData = await response.text();
+                        throw new Error(`HTTP error! status: ${response.status} - ${errData}`);
+                    }
+                    
+                    const data = await response.json();
+                    return data.candidates?.[0]?.content?.parts?.[0]?.text || "No response generated.";
+                } catch (error) {
+                    if (i === maxRetries - 1) {
+                        console.error("Gemini API call failed after retries:", error);
+                        return "Sorry, the AI is currently unavailable. Please try again later.";
+                    }
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; // Exponential backoff
+                }
+            }
+        }
+
+        // Tab Switching Logic
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => {
+                el.classList.remove('active');
+                setTimeout(() => { if(!el.classList.contains('active')) el.style.display = 'none'; }, 300);
+            });
+            const target = document.getElementById(tabId);
+            target.style.display = 'block';
+            setTimeout(() => target.classList.add('active'), 10);
+
+            document.getElementById('btn-ai-dashboard').classList.remove('bg-agri-600');
+            document.getElementById('btn-ai-dashboard').classList.add('hover:bg-agri-600');
+            document.getElementById('btn-marketplace').classList.remove('bg-agri-600');
+            document.getElementById('btn-marketplace').classList.add('hover:bg-agri-600');
+            
+            document.getElementById('btn-' + tabId).classList.remove('hover:bg-agri-600');
+            document.getElementById('btn-' + tabId).classList.add('bg-agri-600');
+        }
+
+        // --- MARKETPLACE CHAT LOGIC ---
+        // Store chats locally in memory
+        let userChats = {}; // Format: { "productId": { farmer: "Name", product: "Apples", msgs: [...] } }
+        let activeChatId = null;
+
+        // Populate hardcoded default chats
+        openFarmerChat('app_01', 'Organic Apples', 'Farmer Ramesh', true, 'Do not sell below ₹110/kg', true);
+        openFarmerChat('wht_02', 'Premium Wheat', 'Farmer Suresh', true, 'Do not sell below ₹35/kg', true);
+        document.getElementById('market-chat-modal').classList.add('hidden'); // Hide modal after pre-loading
+
+        function openFarmerChat(productId, productName, farmerName, aiEnabled = true, aiInstructions = "", hiddenInit = false) {
+            // Initialize chat history if this is the first time contacting this farmer about this product
+            if (!userChats[productId]) {
+                userChats[productId] = {
+                    farmer: farmerName,
+                    product: productName,
+                    aiEnabled: aiEnabled,
+                    aiInstructions: aiInstructions,
+                    msgs: [
+                        { role: 'system', text: `You are now connected with ${farmerName} regarding ${productName}. Say hello!` }
+                    ]
+                };
+            }
+            activeChatId = productId;
+            
+            updateChatDropdown();
+            renderChatMessages();
+
+            if (!hiddenInit) {
+                const modal = document.getElementById('market-chat-modal');
+                modal.classList.remove('hidden');
+            }
+        }
+
+        function openChatModal() {
+            if (Object.keys(userChats).length === 0) {
+                activeChatId = null;
+                updateChatDropdown();
+                renderChatMessages();
+            } else if (!activeChatId) {
+                activeChatId = Object.keys(userChats)[0];
+                updateChatDropdown();
+                renderChatMessages();
+            }
+            document.getElementById('market-chat-modal').classList.remove('hidden');
+        }
+
+        function closeChatModal() {
+            document.getElementById('market-chat-modal').classList.add('hidden');
+        }
+
+        function updateChatDropdown() {
+            const selector = document.getElementById('chat-thread-selector');
+            selector.innerHTML = '';
+            
+            if (Object.keys(userChats).length === 0) {
+                selector.innerHTML = `<option value="">No Active Chats</option>`;
+                selector.disabled = true;
+                return;
+            }
+            
+            selector.disabled = false;
+            for (const [id, chatData] of Object.entries(userChats)) {
+                const option = document.createElement('option');
+                option.value = id;
+                option.text = `${chatData.farmer} - ${chatData.product}`;
+                if (id === activeChatId) option.selected = true;
+                selector.appendChild(option);
+            }
+        }
+
+        function switchChatThread(productId) {
+            if (!productId) return;
+            activeChatId = productId;
+            renderChatMessages();
+        }
+
+        function renderChatMessages() {
+            const historyDiv = document.getElementById('market-chat-history');
+            historyDiv.innerHTML = '';
+            
+            if (!activeChatId) {
+                historyDiv.innerHTML = `
+                    <div class="flex-1 flex flex-col items-center justify-center text-gray-400 opacity-70">
+                        <i class="fas fa-comments text-5xl mb-3"></i>
+                        <p>No active conversations yet.</p>
+                        <p class="text-xs mt-1">Browse the marketplace to start chatting.</p>
+                    </div>`;
+                return;
+            }
+
+            const chat = userChats[activeChatId];
+            chat.msgs.forEach(msg => {
+                let msgHtml = '';
+                if (msg.role === 'system') {
+                    msgHtml = `<div class="text-center text-xs text-gray-500 font-bold uppercase tracking-wide my-2 bg-gray-100 p-1.5 rounded-lg border border-gray-200">${msg.text}</div>`;
+                } else if (msg.role === 'user') {
+                    msgHtml = `
+                        <div class="self-end bg-gradient-to-r from-agri-600 to-agri-700 text-white p-3 rounded-2xl rounded-tr-sm max-w-[85%] text-sm shadow-sm animate-fade-in">
+                            ${msg.text}
+                        </div>`;
+                } else {
+                    msgHtml = `
+                        <div class="self-start bg-white border border-gray-200 text-gray-700 p-3 rounded-2xl rounded-tl-sm max-w-[85%] text-sm shadow-sm animate-fade-in flex flex-col">
+                            <span class="text-xs font-bold text-agri-600 mb-1 border-b border-gray-100 pb-1">${chat.farmer}</span>
+                            <span class="leading-relaxed">${msg.text.replace(/\n/g, '<br>')}</span>
+                        </div>`;
+                }
+                historyDiv.insertAdjacentHTML('beforeend', msgHtml);
+            });
+            historyDiv.scrollTop = historyDiv.scrollHeight;
+        }
+
+        async function sendMarketMessage() {
+            if (!activeChatId) return;
+            const input = document.getElementById('market-chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+            
+            input.value = '';
+            userChats[activeChatId].msgs.push({ role: 'user', text: text });
+            renderChatMessages();
+
+            const chat = userChats[activeChatId];
+
+            if(!chat.aiEnabled) {
+                setTimeout(() => {
+                    const disabledMsg = translations[document.getElementById('language-selector').value].aiDisabledMsg;
+                    chat.msgs.push({ role: 'system', text: `${chat.farmer} ${disabledMsg}` });
+                    renderChatMessages();
+                }, 1000);
+                return;
+            }
+            
+            const historyDiv = document.getElementById('market-chat-history');
+            historyDiv.insertAdjacentHTML('beforeend', `
+                <div id="farmer-typing" class="self-start bg-white border border-gray-200 text-gray-500 py-3 px-4 rounded-2xl rounded-tl-sm shadow-sm flex items-center space-x-1 w-max">
+                    <div class="w-1.5 h-1.5 bg-agri-400 rounded-full animate-bounce"></div>
+                    <div class="w-1.5 h-1.5 bg-agri-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                    <div class="w-1.5 h-1.5 bg-agri-400 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                </div>
+            `);
+            historyDiv.scrollTop = historyDiv.scrollHeight;
+
+            const systemPrompt = `You are playing the role of a local Indian farmer named ${chat.farmer}. You are selling "${chat.product}" directly to consumers. Keep your replies casual, very short (1-2 sentences), helpful, and negotiate politely if asked. 
+            IMPORTANT INSTRUCTIONS FROM FARMER: ${chat.aiInstructions}
+            YOU MUST RESPOND ENTIRELY IN ${currentLanguageName.toUpperCase()}.`;
+            
+            const aiResponse = await callGeminiAPI(text, systemPrompt);
+            
+            const typingInd = document.getElementById('farmer-typing');
+            if (typingInd) typingInd.remove();
+            
+            chat.msgs.push({ role: 'farmer', text: aiResponse });
+            renderChatMessages();
+        }
+
+        // --- CROP ANALYSIS LOGIC ---
+        function switchToChatView() {
+            document.getElementById('crop-input-section').classList.add('hidden');
+            document.getElementById('crop-advice-result').classList.remove('hidden');
+            document.getElementById('ai-chat-history').innerHTML = '';
+        }
+
+        function resetAnalysis() {
+            document.getElementById('crop-advice-result').classList.add('hidden');
+            document.getElementById('crop-input-section').classList.remove('hidden');
+        }
+
+        function generateCropAdvice() {
+            const btn = document.getElementById('btn-analyze');
+            const originalText = btn.innerHTML;
+            const soil = document.getElementById('farm-soil').value;
+            const prevCrop = document.getElementById('farm-prev-crop').value || 'Unknown';
+            const size = document.getElementById('farm-size').value || 'Unknown';
+
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> ...';
+            btn.classList.add('opacity-75', 'cursor-not-allowed');
+            
+            setTimeout(async () => {
+                switchToChatView();
+                appendUserMessage(`Farm Profile: ${size} acres, ${soil} soil. Previous crop: ${prevCrop}.`);
+                showTypingIndicator();
+
+                const prompt = `Act as AgriSmart AI. A farmer in India just provided their farm details: Size: ${size} acres, Soil: ${soil}, Previous Crop: ${prevCrop}. Give a brief, 3 bullet point recommendation on the best next crop to plant for maximum profit, restoring soil health, and utilizing subsidies. Keep it very short. Use emojis.`;
+                const systemPrompt = `You MUST respond entirely in ${currentLanguageName.toUpperCase()}.`;
+                
+                const aiResponse = await callGeminiAPI(prompt, systemPrompt);
+                appendAIMessage(`<strong>Analysis Complete:</strong><br><br>${aiResponse.replace(/\n/g, '<br>')}`);
+
+                btn.innerHTML = originalText;
+                btn.classList.remove('opacity-75', 'cursor-not-allowed');
+            }, 500);
+        }
+
+        function submitDirectQuestion() {
+            const input = document.getElementById('direct-ask-input');
+            const question = input.value.trim();
+            if(!question) return;
+            
+            input.value = '';
+            switchToChatView();
+            appendUserMessage(question);
+            showTypingIndicator();
+            
+            setTimeout(async () => {
+                const systemPrompt = `You are AgriSmart AI, an expert agricultural advisor for Indian farmers. Provide brief, practical, localized, and actionable advice. Keep responses under 3 sentences. YOU MUST RESPOND ENTIRELY IN ${currentLanguageName.toUpperCase()}.`;
+                const aiResponse = await callGeminiAPI(question, systemPrompt);
+                appendAIMessage(aiResponse);
+            }, 100);
+        }
+
+        // --- WEATHER LOGIC ---
+        function autoDetectLocation() {
+            const locInput = document.getElementById('weather-location');
+            const stats = document.getElementById('weather-stats');
+            const mainDisplay = document.getElementById('weather-main-display');
+            
+            locInput.value = "...";
+            stats.innerHTML = `<div class="col-span-2 sm:col-span-4 flex justify-center items-center py-6 text-blue-500 animate-fade-in"><i class="fas fa-circle-notch fa-spin mr-2 text-xl"></i> Locating... </div>`;
+            if(mainDisplay) mainDisplay.style.opacity = '0.3';
+            
+            if ("geolocation" in navigator) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        setTimeout(() => {
+                            locInput.value = "Current Farm";
+                            simulateWeatherUpdate();
+                        }, 600);
+                    },
+                    (error) => {
+                        locInput.value = "Pune, MH";
+                        simulateWeatherUpdate();
+                    }
+                );
+            } else {
+                locInput.value = "Pune, MH";
+                simulateWeatherUpdate();
+            }
+        }
+
+        function simulateWeatherUpdate() {
+            const locInput = document.getElementById('weather-location');
+            const stats = document.getElementById('weather-stats');
+            const mainDisplay = document.getElementById('weather-main-display');
+            
+            stats.innerHTML = `<div class="col-span-2 sm:col-span-4 flex justify-center items-center py-6 text-blue-500 animate-fade-in"><i class="fas fa-circle-notch fa-spin mr-2 text-xl"></i> ... </div>`;
+            if(mainDisplay) mainDisplay.style.opacity = '0.3';
+            
+            setTimeout(() => {
+                const moisture = Math.floor(Math.random() * 40) + 30;
+                const wind = Math.floor(Math.random() * 25) + 5;
+                const precip = Math.floor(Math.random() * 100);
+                const temp = Math.floor(Math.random() * 15) + 22;
+                
+                let conditionI18n = 'weatherSunny';
+                let iconClass = 'fas fa-sun text-yellow-500';
+                let recI18n = 'weatherRecSunny';
+                
+                if (precip > 60) {
+                    conditionI18n = 'weatherRainy';
+                    iconClass = 'fas fa-cloud-showers-heavy text-blue-500';
+                    recI18n = 'weatherRecRainy';
+                } else if (precip > 20 || moisture > 65) {
+                    conditionI18n = 'weatherCloudy';
+                    iconClass = 'fas fa-cloud text-gray-500';
+                    recI18n = 'weatherRecCloudy';
+                } else if (wind > 15) {
+                    conditionI18n = 'weatherPartly';
+                    iconClass = 'fas fa-cloud-sun text-yellow-500';
+                    recI18n = 'weatherRecWindy';
+                }
+
+                const lang = document.getElementById('language-selector').value;
+
+                if(mainDisplay) {
+                    mainDisplay.style.opacity = '1';
+                    document.getElementById('weather-icon-container').innerHTML = `<i class="${iconClass}"></i>`;
+                    document.getElementById('weather-temp-val').innerText = temp;
+                    
+                    const conditionEl = document.getElementById('weather-condition-val');
+                    conditionEl.setAttribute('data-i18n', conditionI18n);
+                    conditionEl.innerText = translations[lang][conditionI18n];
+                }
+
+                const recEl = document.getElementById('weather-rec-text');
+                if(recEl) {
+                    recEl.setAttribute('data-i18n', recI18n);
+                    recEl.innerHTML = translations[lang][recI18n];
+                }
+                
+                stats.innerHTML = `
+                        <div class="bg-blue-50/50 p-3 rounded-xl border border-blue-100 text-center animate-fade-in transform transition hover:scale-105">
+                            <i class="fas fa-tint text-blue-400 mb-1 text-lg"></i>
+                            <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="moisture">${translations[lang].moisture}</div>
+                            <div class="font-bold text-gray-800">${moisture}%</div>
+                        </div>
+                        <div class="bg-orange-50/50 p-3 rounded-xl border border-orange-100 text-center animate-fade-in transform transition hover:scale-105">
+                            <i class="fas fa-sun text-orange-400 mb-1 text-lg"></i>
+                            <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="uvRays">${translations[lang].uvRays}</div>
+                            <div class="font-bold text-gray-800">${precip > 50 ? 'Low' : 'High'}</div>
+                        </div>
+                        <div class="bg-gray-50 p-3 rounded-xl border border-gray-200 text-center animate-fade-in transform transition hover:scale-105">
+                            <i class="fas fa-wind text-gray-400 mb-1 text-lg"></i>
+                            <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="wind">${translations[lang].wind}</div>
+                            <div class="font-bold text-gray-800">${wind} km/h</div>
+                        </div>
+                        <div class="bg-indigo-50/50 p-3 rounded-xl border border-indigo-100 text-center animate-fade-in transform transition hover:scale-105">
+                            <i class="fas fa-cloud-showers-heavy text-indigo-400 mb-1 text-lg"></i>
+                            <div class="text-gray-500 text-xs uppercase tracking-wide" data-i18n="precip">${translations[lang].precip}</div>
+                            <div class="font-bold text-gray-800">${precip}%</div>
+                        </div>
+                `;
+            }, 1200);
+        }
+
+        // --- DASHBOARD CHAT UTILITIES ---
+        function appendUserMessage(text) {
+            const history = document.getElementById('ai-chat-history');
+            const msgHtml = `
+                <div class="self-end bg-gradient-to-r from-agri-600 to-agri-700 text-white p-3 rounded-2xl rounded-tr-sm max-w-[85%] text-sm shadow-md animate-fade-in transform transition hover:-translate-y-0.5">
+                    ${text}
+                </div>
+            `;
+            history.insertAdjacentHTML('beforeend', msgHtml);
+            scrollToBottom();
+        }
+
+        function appendAIMessage(text) {
+            const history = document.getElementById('ai-chat-history');
+            const typingInd = document.getElementById('typing-indicator');
+            if (typingInd) typingInd.remove();
+
+            const formattedText = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+            const msgHtml = `
+                <div class="self-start bg-white border border-gray-200 text-gray-700 p-3 rounded-2xl rounded-tl-sm max-w-[95%] text-sm shadow-sm animate-fade-in flex items-start hover:shadow-md transition">
+                    <i class="fas fa-robot text-agri-500 mt-1 mr-2 flex-shrink-0 text-lg drop-shadow-sm"></i>
+                    <div class="leading-relaxed">${formattedText}</div>
+                </div>
+            `;
+            history.insertAdjacentHTML('beforeend', msgHtml);
+            scrollToBottom();
+        }
+
+        function showTypingIndicator() {
+            const history = document.getElementById('ai-chat-history');
+            const msgHtml = `
+                <div id="typing-indicator" class="self-start bg-white border border-gray-200 text-gray-500 py-3 px-4 rounded-2xl rounded-tl-sm shadow-sm animate-fade-in flex items-center space-x-1">
+                    <div class="w-1.5 h-1.5 bg-agri-400 rounded-full animate-bounce"></div>
+                    <div class="w-1.5 h-1.5 bg-agri-400 rounded-full animate-bounce" style="animation-delay: 0.2s"></div>
+                    <div class="w-1.5 h-1.5 bg-agri-400 rounded-full animate-bounce" style="animation-delay: 0.4s"></div>
+                </div>
+            `;
+            history.insertAdjacentHTML('beforeend', msgHtml);
+            scrollToBottom();
+        }
+
+        function scrollToBottom() {
+            const historyDiv = document.getElementById('ai-chat-history');
+            historyDiv.scrollTop = historyDiv.scrollHeight;
+        }
+
+        // --- HARVESTING AI EXPLANATION ---
+        async function explainHarvestingOption(type) {
+            const contentDiv = document.getElementById('harvest-rec-content');
+            const cardMachine = document.getElementById('card-machine');
+            const cardManual = document.getElementById('card-manual');
+            const recBox = document.getElementById('harvest-rec-box');
+
+            if (type === 'machine') {
+                cardMachine.classList.remove('border-orange-200', 'bg-white');
+                cardMachine.classList.add('border-orange-500', 'bg-orange-50');
+                cardManual.classList.remove('border-orange-500', 'bg-orange-50');
+                cardManual.classList.add('border-gray-200', 'bg-gray-50');
+                recBox.classList.remove('from-orange-50', 'to-yellow-50');
+                recBox.classList.add('from-orange-100', 'to-orange-50');
+            } else {
+                cardManual.classList.remove('border-gray-200', 'bg-gray-50');
+                cardManual.classList.add('border-orange-500', 'bg-orange-50');
+                cardMachine.classList.remove('border-orange-500', 'bg-orange-50');
+                cardMachine.classList.add('border-orange-200', 'bg-white');
+                recBox.classList.remove('from-orange-50', 'to-yellow-50', 'from-orange-100', 'to-orange-50');
+                recBox.classList.add('from-yellow-100', 'to-yellow-50');
+            }
+
+            contentDiv.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> Generating AI advice...';
+            contentDiv.removeAttribute('data-i18n'); 
+
+            const optionName = type === 'machine' ? 'Machine Harvesting' : 'Manual Labor';
+            const prevCrop = document.getElementById('farm-prev-crop').value || 'general crops';
+            
+            const systemPrompt = `You are AgriSmart AI. An Indian farmer selected ${optionName} for their ${prevCrop}. Provide a brief 2-sentence explanation of the pros/cons, and 1 sentence suggesting a specific storage method. Use emojis. YOU MUST RESPOND ENTIRELY IN ${currentLanguageName.toUpperCase()}.`;
+            const prompt = `Explain ${optionName} and storage tips.`;
+
+            const aiResponse = await callGeminiAPI(prompt, systemPrompt);
+            contentDiv.innerHTML = aiResponse.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        }
+
+        async function submitCustomQuestion() {
+            const input = document.getElementById('custom-question');
+            const question = input.value.trim();
+            if(!question) return;
+            input.value = '';
+            appendUserMessage(question);
+            showTypingIndicator();
+            const systemPrompt = `You are AgriSmart AI, an expert agricultural advisor for Indian farmers. Provide brief, practical, localized, and actionable advice. Keep responses under 3 sentences. YOU MUST RESPOND ENTIRELY IN ${currentLanguageName.toUpperCase()}.`;
+            const aiResponse = await callGeminiAPI(question, systemPrompt);
+            appendAIMessage(aiResponse);
+        }
+
+        // --- MARKETPLACE LOGIC ---
+        function toggleAIInstructions() {
+            const isChecked = document.getElementById('ai-chat-toggle').checked;
+            const container = document.getElementById('ai-instructions-container');
+            if(isChecked) {
+                container.style.display = 'block';
+            } else {
+                container.style.display = 'none';
+            }
+        }
+
+        function toggleSellModal() {
+            const modal = document.getElementById('sell-modal');
+            if(modal.classList.contains('hidden')) {
+                modal.classList.remove('hidden');
+                document.getElementById('crop-name').value = '';
+                document.getElementById('ai-description').value = '';
+                document.getElementById('crop-qty').value = '';
+                document.getElementById('crop-price').value = '';
+                
+                document.getElementById('ai-chat-toggle').checked = true;
+                document.getElementById('ai-instructions-container').style.display = 'block';
+                document.getElementById('ai-instructions').value = '';
+                
+                const lang = document.getElementById('language-selector').value;
+                document.getElementById('btn-ai-gen').innerHTML = `✨ ${translations[lang].modalAutoGen}`;
+                document.getElementById('btn-publish').innerHTML = translations[lang].modalPublishBtn;
+                document.getElementById('btn-publish').classList.remove('bg-green-600', 'from-green-500', 'to-green-600');
+                document.getElementById('btn-publish').classList.add('from-agri-500', 'to-agri-600');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        async function generateAIListing() {
+            const textarea = document.getElementById('ai-description');
+            const cropName = document.getElementById('crop-name').value || "Produce";
+            const btn = document.getElementById('btn-ai-gen');
+            
+            btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> ...';
+            
+            const systemPrompt = `You are an expert copywriter for an agricultural marketplace. Write attractive, concise listings (3-4 sentences maximum) that emphasize direct-from-farm quality, no middlemen, and sustainable practices. YOU MUST RESPOND ENTIRELY IN ${currentLanguageName.toUpperCase()}.`;
+            const prompt = `Write a marketplace listing for ${cropName}. Mention that it's grown without harsh chemical pesticides and harvested manually to ensure high quality. Keep it short.`;
+            
+            const aiResponse = await callGeminiAPI(prompt, systemPrompt);
+            
+            btn.innerHTML = '✨ ' + translations[document.getElementById('language-selector').value].modalAutoGen;
+            textarea.value = aiResponse.trim();
+        }
+
+        function publishListing() {
+            const btn = document.getElementById('btn-publish');
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i> ...';
+            
+            const cropName = document.getElementById('crop-name').value || "Farm Produce";
+            const price = document.getElementById('crop-price').value || "0";
+            const unit = document.getElementById('crop-unit').value || "Kg";
+            const desc = document.getElementById('ai-description').value || "Fresh from the farm.";
+            
+            const aiEnabled = document.getElementById('ai-chat-toggle').checked;
+            const rawInstructions = document.getElementById('ai-instructions').value || "Negotiate politely.";
+            const safeInstructions = rawInstructions.replace(/'/g, "\\'"); 
+
+            setTimeout(() => {
+                btn.innerHTML = '<i class="fas fa-check-circle mr-2 drop-shadow-sm"></i>';
+                btn.classList.remove('from-agri-500', 'to-agri-600');
+                btn.classList.add('bg-green-600', 'from-green-500', 'to-green-600');
+                
+                const productId = 'prod_' + Date.now();
+                
+                const newCardHTML = `
+                <div class="perspective-container">
+                    <div class="card-3d bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden cursor-pointer h-full flex flex-col">
+                        <div class="h-40 bg-gradient-to-br from-green-50 to-green-100 flex items-center justify-center text-green-500 text-6xl relative overflow-hidden">
+                            <i class="fas fa-leaf drop-shadow-md animate-float" style="animation-delay: 0s;"></i>
+                        </div>
+                        <div class="p-5 card-content-3d flex-grow flex flex-col justify-between">
+                            <div>
+                                <h3 class="font-bold text-lg text-gray-800">${cropName}</h3>
+                                <p class="text-gray-500 text-sm mb-4 line-clamp-2 mt-1">${desc}</p>
+                            </div>
+                            <div class="flex justify-between items-center border-t border-gray-100 pt-3 mt-auto">
+                                <span class="font-black text-xl text-agri-700">₹${price}<span class="text-xs font-normal text-gray-500">/${unit}</span></span>
+                                <button onclick="openFarmerChat('${productId}', '${cropName}', 'You (Farmer)', ${aiEnabled}, '${safeInstructions}')" class="bg-agri-50 hover:bg-agri-500 text-agri-600 hover:text-white w-10 h-10 rounded-full transition-colors shadow-sm" title="Message Farmer"><i class="fas fa-comments"></i></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+                
+                document.getElementById('product-list').insertAdjacentHTML('beforeend', newCardHTML);
+                init3DTilt(); 
+
+                setTimeout(() => toggleSellModal(), 1000);
+            }, 1200);
+        }
+
+        function filterProducts() {
+            const searchInput = document.getElementById('market-search').value.toLowerCase();
+            const productCards = document.querySelectorAll('#product-list .perspective-container');
+
+            productCards.forEach(card => {
+                const titleElement = card.querySelector('h3');
+                if (titleElement) {
+                    const titleText = titleElement.innerText.toLowerCase();
+                    if (titleText.includes(searchInput)) {
+                        card.style.display = '';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
